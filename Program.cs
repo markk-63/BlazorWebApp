@@ -1,10 +1,17 @@
 using BlazorWebApp.Components;
+using Microsoft.EntityFrameworkCore;
+using BlazorWebApp.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// Add database context
+builder.Services.AddDbContext<TranProcessingDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("TranProcessingDb"), 
+    sqlOptions => sqlOptions.EnableRetryOnFailure()));
 
 var app = builder.Build();
 

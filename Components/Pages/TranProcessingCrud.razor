@@ -1,0 +1,341 @@
+@page "/tranprocessing"
+@rendermode InteractiveServer
+@inject TranProcessingDbContext DbContext
+@inject ILogger<TranProcessingCrud> Logger
+@using Microsoft.EntityFrameworkCore
+
+<PageTitle>Transaction Processing</PageTitle>
+
+<h3>Transaction Processing Records</h3>
+
+@if (isLoading)
+{
+    <p><em>Loading...</em></p>
+}
+else if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">
+        <h4>❌ Database Error</h4>
+        <p>@errorMessage</p>
+        <p>Please check:</p>
+        <ul>
+            <li>SQL Server MARKK-1 is running</li>
+            <li>Database "tranprocessing" exists</li>
+            <li>Your Windows account has access to the database</li>
+        </ul>
+    </div>
+}
+else
+{
+    <div class="mb-3">
+        <button class="btn btn-primary" @onclick="ShowAddForm">Add New Record</button>
+    </div>
+
+    @if (showAddForm)
+    {
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5>Add New Transaction</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@newRecord" OnSubmit="@AddRecord">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger mb-3" />
+                    
+                    <div class="form-group mb-2">
+                        <label>Sender Address:</label>
+                        <InputText class="form-control" @bind-Value="newRecord.SenderAddress" />
+                        <ValidationMessage For="@(() => newRecord.SenderAddress)" class="text-danger" />
+                    </div>
+                    
+                    <div class="form-group mb-2">
+                        <label>Receiver Address:</label>
+                        <InputText class="form-control" @bind-Value="newRecord.ReceiverAddress" />
+                        <ValidationMessage For="@(() => newRecord.ReceiverAddress)" class="text-danger" />
+                    </div>
+                    
+                    <div class="form-group mb-2">
+                        <label>File Name:</label>
+                        <InputText class="form-control" @bind-Value="newRecord.FileName" />
+                        <ValidationMessage For="@(() => newRecord.FileName)" class="text-danger" />
+                    </div>
+                    
+                    <div class="form-group mb-2">
+                        <label>File Path:</label>
+                        <InputText class="form-control" @bind-Value="newRecord.FilePath" />
+                        <ValidationMessage For="@(() => newRecord.FilePath)" class="text-danger" />
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success me-2">Save</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelAdd">Cancel</button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (editingRecord != null)
+    {
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5>Edit Transaction</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@editingRecord" OnSubmit="@UpdateRecord">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    
+                    <div class="form-group mb-2">
+                        <label>Sender Address:</label>
+                        <InputText class="form-control" @bind-Value="editingRecord.SenderAddress" />
+                        <ValidationMessage For="@(() => editingRecord.SenderAddress)" />
+                    </div>
+                    
+                    <div class="form-group mb-2">
+                        <label>Receiver Address:</label>
+                        <InputText class="form-control" @bind-Value="editingRecord.ReceiverAddress" />
+                        <ValidationMessage For="@(() => editingRecord.ReceiverAddress)" />
+                    </div>
+                    
+                    <div class="form-group mb-2">
+                        <label>File Name:</label>
+                        <InputText class="form-control" @bind-Value="editingRecord.FileName" />
+                        <ValidationMessage For="@(() => editingRecord.FileName)" />
+                    </div>
+                    
+                    <div class="form-group mb-2">
+                        <label>File Path:</label>
+                        <InputText class="form-control" @bind-Value="editingRecord.FilePath" />
+                        <ValidationMessage For="@(() => editingRecord.FilePath)" />
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success me-2">Update</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (records.Any())
+    {
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Sender Address</th>
+                    <th>Receiver Address</th>
+                    <th>File Name</th>
+                    <th>File Path</th>
+                    <th>Created At</th>
+                    <th>Updated At</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var record in records)
+                {
+                    <tr>
+                        <td>@record.Id</td>
+                        <td>@record.SenderAddress</td>
+                        <td>@record.ReceiverAddress</td>
+                        <td>@record.FileName</td>
+                        <td>@record.FilePath</td>
+                        <td>@record.CreatedAt?.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@record.UpdatedAt?.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning me-1" @onclick="() => EditRecord(record)">Edit</button>
+                            <button class="btn btn-sm btn-danger" @onclick="() => DeleteRecord(record)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <p>No records found.</p>
+    }
+}
+
+@code {
+    private List<BlazorWebApp.Models.TranProcessing> records = new();
+    private BlazorWebApp.Models.TranProcessing newRecord = new();
+    private BlazorWebApp.Models.TranProcessing? editingRecord;
+    private bool isLoading = true;
+    private bool showAddForm = false;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRecords();
+    }
+
+    private async Task LoadRecords()
+    {
+        isLoading = true;
+        try
+        {
+            records = await DbContext.TranProcessing.OrderByDescending(r => r.CreatedAt).ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error loading tranprocessing records");
+            Console.WriteLine($"Database error: {ex.Message}");
+            
+            // Show user-friendly error message
+            errorMessage = $"Database connection error: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ShowAddForm()
+    {
+        showAddForm = true;
+        newRecord = new BlazorWebApp.Models.TranProcessing();
+        editingRecord = null;
+    }
+
+    private void CancelAdd()
+    {
+        showAddForm = false;
+        newRecord = new BlazorWebApp.Models.TranProcessing();
+    }
+
+    private async Task AddRecord()
+    {
+        try
+        {
+            Console.WriteLine("AddRecord called");
+            Console.WriteLine($"SenderAddress: '{newRecord.SenderAddress}'");
+            Console.WriteLine($"ReceiverAddress: '{newRecord.ReceiverAddress}'");
+            Console.WriteLine($"FileName: '{newRecord.FileName}'");
+            Console.WriteLine($"FilePath: '{newRecord.FilePath}'");
+
+            if (string.IsNullOrWhiteSpace(newRecord.SenderAddress) ||
+                string.IsNullOrWhiteSpace(newRecord.ReceiverAddress) ||
+                string.IsNullOrWhiteSpace(newRecord.FileName) ||
+                string.IsNullOrWhiteSpace(newRecord.FilePath))
+            {
+                Console.WriteLine("Validation failed - empty fields");
+                return;
+            }
+
+            newRecord.CreatedAt = DateTime.UtcNow;
+            newRecord.UpdatedAt = DateTime.UtcNow;
+            
+            DbContext.TranProcessing.Add(newRecord);
+            await DbContext.SaveChangesAsync();
+            
+            Logger.LogInformation($"Added new tranprocessing record: {newRecord.FileName}");
+            Console.WriteLine("Record saved successfully");
+            
+            showAddForm = false;
+            newRecord = new BlazorWebApp.Models.TranProcessing();
+            await LoadRecords();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error adding tranprocessing record");
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+    }
+
+    private void EditRecord(BlazorWebApp.Models.TranProcessing record)
+    {
+        editingRecord = new BlazorWebApp.Models.TranProcessing
+        {
+            Id = record.Id,
+            SenderAddress = record.SenderAddress,
+            ReceiverAddress = record.ReceiverAddress,
+            FileName = record.FileName,
+            FilePath = record.FilePath,
+            CreatedAt = record.CreatedAt,
+            UpdatedAt = record.UpdatedAt
+        };
+        showAddForm = false;
+    }
+
+    private void CancelEdit()
+    {
+        editingRecord = null;
+    }
+
+    private async Task UpdateRecord()
+    {
+        try
+        {
+            Console.WriteLine("UpdateRecord called");
+            
+            if (editingRecord != null)
+            {
+                Console.WriteLine($"Updating record ID: {editingRecord.Id}");
+                Console.WriteLine($"New values: {editingRecord.SenderAddress}, {editingRecord.ReceiverAddress}, {editingRecord.FileName}, {editingRecord.FilePath}");
+                
+                editingRecord.UpdatedAt = DateTime.UtcNow;
+                
+                // Ensure the entity is being tracked
+                var existingEntity = await DbContext.TranProcessing.FindAsync(editingRecord.Id);
+                if (existingEntity != null)
+                {
+                    // Update the tracked entity with new values
+                    existingEntity.SenderAddress = editingRecord.SenderAddress;
+                    existingEntity.ReceiverAddress = editingRecord.ReceiverAddress;
+                    existingEntity.FileName = editingRecord.FileName;
+                    existingEntity.FilePath = editingRecord.FilePath;
+                    existingEntity.UpdatedAt = editingRecord.UpdatedAt;
+                    
+                    await DbContext.SaveChangesAsync();
+                    Console.WriteLine("Record updated successfully");
+                }
+                else
+                {
+                    Console.WriteLine("Error: Original record not found");
+                }
+                
+                Logger.LogInformation($"Updated tranprocessing record ID: {editingRecord.Id}");
+                
+                // Clear the editing record to close the form
+                editingRecord = null;
+                
+                // Force UI refresh
+                StateHasChanged();
+                
+                // Reload records to show updated data
+                await LoadRecords();
+            }
+            else
+            {
+                Console.WriteLine("Error: editingRecord is null");
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error updating tranprocessing record");
+            Console.WriteLine($"Update error: {ex.Message}");
+        }
+    }
+
+    private async Task DeleteRecord(BlazorWebApp.Models.TranProcessing record)
+    {
+        try
+        {
+            Console.WriteLine($"DeleteRecord called for ID: {record.Id}");
+            Console.WriteLine($"Record to delete: {record.FileName}");
+            
+            DbContext.TranProcessing.Remove(record);
+            await DbContext.SaveChangesAsync();
+            
+            Logger.LogInformation($"Deleted tranprocessing record ID: {record.Id}");
+            Console.WriteLine("Record deleted successfully");
+            
+            await LoadRecords();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error deleting tranprocessing record");
+            Console.WriteLine($"Delete error: {ex.Message}");
+        }
+    }
+}

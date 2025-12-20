@@ -1,0 +1,62 @@
+@page "/database-test"
+@rendermode InteractiveServer
+@inject TranProcessingDbContext DbContext
+@inject ILogger<DatabaseTest> Logger
+
+<PageTitle>Database Connection Test</PageTitle>
+
+<h3>SQL Server Connection Test</h3>
+
+@if (isLoading)
+{
+    <p><em>Testing database connection...</em></p>
+}
+else if (isConnected)
+{
+    <div class="alert alert-success">
+        <h4>✅ Connection Successful!</h4>
+        <p>Connected to MARKK-1\tranprocessing database</p>
+        <p>Server: MARKK-1</p>
+        <p>Database: tranprocessing</p>
+        <p>Authentication: Windows (Trusted_Connection)</p>
+    </div>
+}
+else if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">
+        <h4>❌ Connection Failed</h4>
+        <p>@errorMessage</p>
+    </div>
+}
+
+<button class="btn btn-primary" @onclick="TestConnection">Test Connection</button>
+
+@code {
+    private bool isLoading = false;
+    private bool isConnected = false;
+    private string errorMessage = string.Empty;
+
+    private async Task TestConnection()
+    {
+        isLoading = true;
+        isConnected = false;
+        errorMessage = string.Empty;
+
+        try
+        {
+            // Test database connection
+            await DbContext.Database.CanConnectAsync();
+            isConnected = true;
+            Logger.LogInformation("Successfully connected to SQL Server MARKK-1\\tranprocessing");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            Logger.LogError(ex, "Failed to connect to SQL Server MARKK-1\\tranprocessing");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
