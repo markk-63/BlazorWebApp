@@ -29,7 +29,8 @@ namespace BlazorWebApp.Data
                 entity.Property(e => e.CreatedAt).HasColumnName("created_at");
                 entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
                 
-                entity.ToTable("tranprocessing");
+                // Table has triggers - disable OUTPUT clause for compatibility
+                entity.ToTable("tranprocessing", t => t.HasTrigger("tranprocessing_trigger"));
             });
         }
     }

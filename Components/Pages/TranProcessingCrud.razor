@@ -108,7 +108,7 @@ else
                         <ValidationMessage For="@(() => editingRecord.FilePath)" />
                     </div>
                     
-                    <button type="submit" class="btn btn-success me-2">Update</button>
+                    <button type="button" class="btn btn-success me-2" @onclick="UpdateRecord">Update</button>
                     <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
                 </EditForm>
             </div>
@@ -324,11 +324,20 @@ else
             Console.WriteLine($"DeleteRecord called for ID: {record.Id}");
             Console.WriteLine($"Record to delete: {record.FileName}");
             
-            DbContext.TranProcessing.Remove(record);
-            await DbContext.SaveChangesAsync();
-            
-            Logger.LogInformation($"Deleted tranprocessing record ID: {record.Id}");
-            Console.WriteLine("Record deleted successfully");
+            // Find the entity in the database to ensure proper tracking
+            var entityToDelete = await DbContext.TranProcessing.FindAsync(record.Id);
+            if (entityToDelete != null)
+            {
+                DbContext.TranProcessing.Remove(entityToDelete);
+                await DbContext.SaveChangesAsync();
+                
+                Logger.LogInformation($"Deleted tranprocessing record ID: {record.Id}");
+                Console.WriteLine("Record deleted successfully");
+            }
+            else
+            {
+                Console.WriteLine("Error: Record not found for deletion");
+            }
             
             await LoadRecords();
         }
