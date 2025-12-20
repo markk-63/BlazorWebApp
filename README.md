@@ -21,8 +21,8 @@ dotnet run
 ```
 
 The application will start and be accessible at:
-- `https://localhost:7129` (HTTPS)
-- `http://localhost:5005` (HTTP)
+- `https://localhost:7130` (HTTPS)
+- `http://localhost:5006` (HTTP)
 
 ### Development Mode
 
@@ -38,8 +38,12 @@ dotnet watch run
 BlazorWebApp/
 ├── BlazorWebApp.csproj          # Project file targeting .NET 10
 ├── Program.cs                   # Application entry point and service configuration
-├── appsettings.json             # Application configuration
+├── appsettings.json             # Application configuration (includes DB connection)
 ├── appsettings.Development.json # Development-specific configuration
+├── Data/
+│   └── TranProcessingDbContext.cs # Entity Framework DbContext
+├── Models/
+│   └── TranProcessing.cs        # Entity model for tranprocessing table
 ├── Components/
 │   ├── App.razor                # Root HTML document component
 │   ├── Routes.razor             # Router configuration
@@ -55,6 +59,8 @@ BlazorWebApp/
 │       ├── Home.razor           # Home page (/)
 │       ├── Counter.razor        # Interactive counter demo (/counter)
 │       ├── Weather.razor        # Weather data demo (/weather)
+│       ├── DatabaseTest.razor   # Database connection test (/database-test)
+│       ├── TranProcessingCrud.razor # CRUD operations (/tranprocessing)
 │       ├── Error.razor          # Error handling page
 │       └── NotFound.razor       # 404 page
 └── wwwroot/
@@ -62,6 +68,35 @@ BlazorWebApp/
     ├── favicon.png              # Site favicon
     └── lib/                     # Third-party libraries (Bootstrap)
 ```
+
+## Database Connection
+
+This application connects to a Microsoft SQL Server database using Entity Framework Core.
+
+### Configuration
+
+The database connection is configured in `appsettings.json`:
+
+```json
+{
+  "ConnectionStrings": {
+    "TranProcessingDb": "Server=MARKK-1;Database=tranprocessor;User Id=tranprocessor_app;Password=***;TrustServerCertificate=True;Encrypt=True;"
+  }
+}
+```
+
+### CRUD Operations
+
+The application provides full CRUD (Create, Read, Update, Delete) functionality for the `tranprocessing` table:
+
+| Operation | Description |
+|-----------|-------------|
+| **Add** | Create new transaction records |
+| **Edit** | Modify existing records |
+| **Update** | Save changes to the database |
+| **Delete** | Remove records from the database |
+
+Access the CRUD interface at `/tranprocessing` or via the **Transactions** menu item.
 
 ## Key Components
 
@@ -100,6 +135,8 @@ Configures client-side routing:
 | **Home.razor** | `/` | Landing page with welcome message |
 | **Counter.razor** | `/counter` | Interactive counter demonstrating event handling with `@onclick` and `@rendermode InteractiveServer` |
 | **Weather.razor** | `/weather` | Demonstrates async data loading with `[StreamRendering]` attribute |
+| **DatabaseTest.razor** | `/database-test` | Test SQL Server database connection |
+| **TranProcessingCrud.razor** | `/tranprocessing` | Full CRUD interface for transaction records |
 
 ## Render Modes
 
